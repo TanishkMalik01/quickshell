@@ -35,6 +35,7 @@
 #include <qvulkaninstance.h>
 #include <qwayland-linux-dmabuf-v1.h>
 #include <qwaylandclientextension.h>
+#include <rhi/qrhi.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
@@ -1010,7 +1011,7 @@ WlBufferQSGTexture* WlDmaBuffer::createQsgTextureGl(QQuickWindow* window) const 
 	    QSize(static_cast<int>(this->width), static_cast<int>(this->height))
 	);
 
-	auto* tex = new WlDmaBufferQSGTexture(eglImage, glTexture, qsgTexture);
+	auto* tex = new WlDmaBufferQSGTexture(window, display, eglImage, glTexture, qsgTexture);
 	qCDebug(logDmabuf) << "Created WlDmaBufferQSGTexture" << tex << "from" << this;
 	return tex;
 }
@@ -1323,12 +1324,25 @@ WlDmaBufferVulkanQSGTexture::~WlDmaBufferVulkanQSGTexture() {
 }
 
 WlDmaBufferQSGTexture::~WlDmaBufferQSGTexture() {
-	auto* context = QOpenGLContext::currentContext();
-	auto* display = context->nativeInterface<QNativeInterface::QEGLContext>()->display();
-
-	if (this->glTexture) glDeleteTextures(1, &this->glTexture);
-	if (this->eglImage) eglDestroyImage(display, this->eglImage);
 	delete this->qsgTexture;
+
+	// Under QSG_RENDER_LOOP=basic, QGles2SwapChain::destroy() calls doneCurrent() before
+	// cleanupNodesOnShutdown() runs, leaving QOpenGLContext::currentContext() null.
+	if (this->glTexture) {
+		if (!QOpenGLContext::currentContext() && this->window) {
+			if (auto* rhi = this->window->rhi()) {
+				rhi->makeThreadLocalNativeContextCurrent();
+			}
+		}
+
+		if (QOpenGLContext::currentContext()) {
+			glDeleteTextures(1, &this->glTexture);
+		}
+	}
+
+	if (this->eglImage && this->display) {
+		eglDestroyImage(this->display, this->eglImage);
+	}
 
 	qCDebug(logDmabuf) << "WlDmaBufferQSGTexture" << this << "destroyed.";
 }

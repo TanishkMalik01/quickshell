@@ -9,6 +9,7 @@
 #include <qcontainerfwd.h>
 #include <qhash.h>
 #include <qlist.h>
+#include <qpointer.h>
 #include <qquickwindow.h>
 #include <qsgtexture.h>
 #include <qsize.h>
@@ -94,11 +95,21 @@ public:
 	[[nodiscard]] QSGTexture* texture() const override { return this->qsgTexture; }
 
 private:
-	WlDmaBufferQSGTexture(EGLImage eglImage, GLuint glTexture, QSGTexture* qsgTexture)
-	    : eglImage(eglImage)
+	WlDmaBufferQSGTexture(
+	    QQuickWindow* window,
+	    EGLDisplay display,
+	    EGLImage eglImage,
+	    GLuint glTexture,
+	    QSGTexture* qsgTexture
+	)
+	    : window(window)
+	    , display(display)
+	    , eglImage(eglImage)
 	    , glTexture(glTexture)
 	    , qsgTexture(qsgTexture) {}
 
+	QPointer<QQuickWindow> window;
+	EGLDisplay display;
 	EGLImage eglImage;
 	GLuint glTexture;
 	QSGTexture* qsgTexture;

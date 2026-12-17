@@ -12,3 +12,4 @@
 - Fixed most broken qml types in qmlls/qmllint for Qt 6.12.
 - Fixed missing thread entry for Pipewire event loop resulting in Pipewire connection failing.
 - Fixed Greetd treating responses for a cancelled session as responses for the next one.
+- Fixed a segfault when tearing down DMA-BUF ScreencopyView textures without a current OpenGL context (such as under `QSG_RENDER_LOOP=basic`).
